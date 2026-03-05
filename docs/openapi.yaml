@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
-  title: {{info.name}} {{service.name}} API
+  title: Velocity Chain inventory API
   description: |
-    A Flask + MongoDB API for the {{service.name}} service.
+    A Flask + MongoDB API for the inventory service.
     
     ## Authentication
     All endpoints (except `/dev-login` and `/metrics`) require JWT authentication via the `Authorization` header:
@@ -13,13 +13,13 @@ info:
     For local development, obtain a token from the `/dev-login` endpoint.
   version: 0.1.0
   contact:
-    name: {{org.name}}
-    email: {{org.email}}
+    name: Velocity Chain
+    email: grahampaasch@gmail.com
   license:
     name: Apache-2.0
 
 servers:
-  - url: http://localhost:{{repo.port}}
+  - url: http://localhost:8395
     description: Local development server
 
 tags:
@@ -29,22 +29,18 @@ tags:
     description: Configuration endpoints
   - name: Metrics
     description: Monitoring endpoints
-{% for domain in service.data_domains.controls -%}
-{{ '  ' -}}
-- name: {{domain}}
-    description: {{domain}} operations (create, read, update)
-{% endfor -%}
-{% for domain in service.data_domains.creates -%}
-{{ '  ' -}}
-- name: {{domain}}
-    description: {{domain}} operations (create, read)
-{% endfor -%}
-{% for domain in service.data_domains.consumes -%}
-{{ '  ' -}}
-- name: {{domain}}
-    description: {{domain}} operations (read-only)
-{% endfor -%}
-
+  - name: Inventory
+    description: Inventory operations (create, read, update)
+  - name: Product
+    description: Product operations (create, read, update)
+  - name: Shipment
+    description: Shipment operations (create, read)
+  - name: Demand
+    description: Demand operations (read-only)
+  - name: Warehouse
+    description: Warehouse operations (read-only)
+  - name: Optimization
+    description: Optimization operations (read-only)
 paths:
   /dev-login:
     post:
@@ -152,15 +148,13 @@ paths:
               schema:
                 type: string
 
-{% for domain in service.data_domains.controls -%}
-{{ '  ' -}}
-/api/{{domain}}:
+  /api/Inventory:
     get:
       tags:
-        - {{domain}}
-      summary: Get all {{domain}} documents
-      description: Retrieve infinite scroll batch of sorted, filtered {{domain}} documents
-      operationId: get{{domain}}s
+        - Inventory
+      summary: Get all Inventory documents
+      description: Retrieve infinite scroll batch of sorted, filtered Inventory documents
+      operationId: getInventorys
       security:
         - bearerAuth: []
       parameters:
@@ -170,7 +164,7 @@ paths:
           description: Optional name filter (supports partial matches, case-insensitive)
           schema:
             type: string
-            example: my-{{domain}}
+            example: my-Inventory
         - name: after_id
           in: query
           required: false
@@ -242,10 +236,10 @@ paths:
           $ref: '#/components/responses/InternalError'
     post:
       tags:
-        - {{domain}}
-      summary: Create a new {{domain}} document
-      description: Create a new {{domain}} document (requires staff or admin role)
-      operationId: create{{domain}}
+        - Inventory
+      summary: Create a new Inventory document
+      description: Create a new Inventory document (requires staff or admin role)
+      operationId: createInventory
       security:
         - bearerAuth: []
       requestBody:
@@ -253,10 +247,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/{{domain}}Input'
+              $ref: '#/components/schemas/InventoryInput'
       responses:
         '201':
-          description: {{domain}} created successfully
+          description: Inventory created successfully
           content:
             application/json:
               schema:
@@ -272,31 +266,31 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /api/{{domain}}/{{'{'}}{{domain}}Id{{'}'}}:
+  /api/Inventory/{InventoryId}:
     get:
       tags:
-        - {{domain}}
-      summary: Get {{domain}} by {{domain}}Id
-      description: Retrieve a specific {{domain}} document by its {{domain}}Id
-      operationId: get{{domain}}
+        - Inventory
+      summary: Get Inventory by InventoryId
+      description: Retrieve a specific Inventory document by its InventoryId
+      operationId: getInventory
       security:
         - bearerAuth: []
       parameters:
-        - name: {{domain}}Id
+        - name: InventoryId
           in: path
           required: true
-          description: The {{domain}} ID (MongoDB ObjectId)
+          description: The Inventory ID (MongoDB ObjectId)
           schema:
             type: string
             pattern: '^[0-9a-fA-F]{24}$'
             example: 507f1f77bcf86cd799439011
       responses:
         '200':
-          description: Successfully retrieved {{domain}}
+          description: Successfully retrieved Inventory
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/{{domain}}'
+                $ref: '#/components/schemas/Inventory'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -305,17 +299,17 @@ paths:
           $ref: '#/components/responses/InternalError'
     patch:
       tags:
-        - {{domain}}
-      summary: Update {{domain}} document
-      description: Update a {{domain}} document (requires admin role). Cannot update _id, created, or saved fields.
-      operationId: update{{domain}}
+        - Inventory
+      summary: Update Inventory document
+      description: Update a Inventory document (requires admin role). Cannot update _id, created, or saved fields.
+      operationId: updateInventory
       security:
         - bearerAuth: []
       parameters:
-        - name: {{domain}}Id
+        - name: InventoryId
           in: path
           required: true
-          description: The {{domain}} ID (MongoDB ObjectId)
+          description: The Inventory ID (MongoDB ObjectId)
           schema:
             type: string
             pattern: '^[0-9a-fA-F]{24}$'
@@ -325,14 +319,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/{{domain}}Update'
+              $ref: '#/components/schemas/InventoryUpdate'
       responses:
         '200':
-          description: {{domain}} updated successfully
+          description: Inventory updated successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/{{domain}}'
+                $ref: '#/components/schemas/Inventory'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -341,17 +335,13 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
-{% endfor -%}
-
-{% for domain in service.data_domains.creates -%}
-{{ '  ' -}}
-/api/{{domain}}:
+  /api/Product:
     get:
       tags:
-        - {{domain}}
-      summary: Get all {{domain}} documents
-      description: Retrieve infinite scroll batch of sorted, filtered {{domain}} documents
-      operationId: get{{domain}}s
+        - Product
+      summary: Get all Product documents
+      description: Retrieve infinite scroll batch of sorted, filtered Product documents
+      operationId: getProducts
       security:
         - bearerAuth: []
       parameters:
@@ -361,7 +351,194 @@ paths:
           description: Optional name filter (supports partial matches, case-insensitive)
           schema:
             type: string
-            example: my-{{domain}}
+            example: my-Product
+        - name: after_id
+          in: query
+          required: false
+          description: Cursor for infinite scroll (ID of last item from previous batch, omit for first request)
+          schema:
+            type: string
+            pattern: '^[0-9a-fA-F]{24}$'
+            example: 507f1f77bcf86cd799439011
+        - name: limit
+          in: query
+          required: false
+          description: Items per page (max 100)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+            example: 10
+        - name: sort_by
+          in: query
+          required: false
+          description: Field to sort by (name, description, status, created.at_time, saved.at_time)
+          schema:
+            type: string
+            default: name
+            example: name
+        - name: order
+          in: query
+          required: false
+          description: Sort order
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+            example: asc
+      responses:
+        '200':
+          description: Successfully retrieved controls
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - limit
+                  - has_more
+                  - next_cursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Control'
+                  limit:
+                    type: integer
+                    example: 10
+                  has_more:
+                    type: boolean
+                    example: true
+                  next_cursor:
+                    type: string
+                    nullable: true
+                    pattern: '^[0-9a-fA-F]{24}$'
+                    example: 507f1f77bcf86cd799439011
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags:
+        - Product
+      summary: Create a new Product document
+      description: Create a new Product document (requires staff or admin role)
+      operationId: createProduct
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductInput'
+      responses:
+        '201':
+          description: Product created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  _id:
+                    type: string
+                    pattern: '^[0-9a-fA-F]{24}$'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/Product/{ProductId}:
+    get:
+      tags:
+        - Product
+      summary: Get Product by ProductId
+      description: Retrieve a specific Product document by its ProductId
+      operationId: getProduct
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: ProductId
+          in: path
+          required: true
+          description: The Product ID (MongoDB ObjectId)
+          schema:
+            type: string
+            pattern: '^[0-9a-fA-F]{24}$'
+            example: 507f1f77bcf86cd799439011
+      responses:
+        '200':
+          description: Successfully retrieved Product
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags:
+        - Product
+      summary: Update Product document
+      description: Update a Product document (requires admin role). Cannot update _id, created, or saved fields.
+      operationId: updateProduct
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: ProductId
+          in: path
+          required: true
+          description: The Product ID (MongoDB ObjectId)
+          schema:
+            type: string
+            pattern: '^[0-9a-fA-F]{24}$'
+            example: 507f1f77bcf86cd799439011
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductUpdate'
+      responses:
+        '200':
+          description: Product updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/Shipment:
+    get:
+      tags:
+        - Shipment
+      summary: Get all Shipment documents
+      description: Retrieve infinite scroll batch of sorted, filtered Shipment documents
+      operationId: getShipments
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: name
+          in: query
+          required: false
+          description: Optional name filter (supports partial matches, case-insensitive)
+          schema:
+            type: string
+            example: my-Shipment
         - name: after_id
           in: query
           required: false
@@ -399,7 +576,7 @@ paths:
             example: asc
       responses:
         '200':
-          description: Successfully retrieved {{domain}}s
+          description: Successfully retrieved Shipments
           content:
             application/json:
               schema:
@@ -413,7 +590,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: '#/components/schemas/{{domain}}'
+                      $ref: '#/components/schemas/Shipment'
                   limit:
                     type: integer
                     example: 10
@@ -433,10 +610,10 @@ paths:
           $ref: '#/components/responses/InternalError'
     post:
       tags:
-        - {{domain}}
-      summary: Create a new {{domain}} document
-      description: Create a new {{domain}} document (requires staff or admin role)
-      operationId: create{{domain}}
+        - Shipment
+      summary: Create a new Shipment document
+      description: Create a new Shipment document (requires staff or admin role)
+      operationId: createShipment
       security:
         - bearerAuth: []
       requestBody:
@@ -444,10 +621,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/{{domain}}Input'
+              $ref: '#/components/schemas/ShipmentInput'
       responses:
         '201':
-          description: {{domain}} created successfully
+          description: Shipment created successfully
           content:
             application/json:
               schema:
@@ -463,48 +640,44 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /api/{{domain}}/{{'{'}}{{domain}}Id{{'}'}}:
+  /api/Shipment/{ShipmentId}:
     get:
       tags:
-        - {{domain}}
-      summary: Get {{domain}} by {{domain}}Id
-      description: Retrieve a specific {{domain}} document by its {{domain}}Id
-      operationId: get{{domain}}
+        - Shipment
+      summary: Get Shipment by ShipmentId
+      description: Retrieve a specific Shipment document by its ShipmentId
+      operationId: getShipment
       security:
         - bearerAuth: []
       parameters:
-        - name: {{domain}}Id
+        - name: ShipmentId
           in: path
           required: true
-          description: The {{domain}} ID (MongoDB ObjectId)
+          description: The Shipment ID (MongoDB ObjectId)
           schema:
             type: string
             pattern: '^[0-9a-fA-F]{24}$'
             example: 507f1f77bcf86cd799439011
       responses:
         '200':
-          description: Successfully retrieved {{domain}}
+          description: Successfully retrieved Shipment
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/{{domain}}'
+                $ref: '#/components/schemas/Shipment'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
-{% endfor -%}
-
-{% for domain in service.data_domains.consumes -%}
-{{ '  ' -}}
-  /api/{{domain}}:
+  /api/Demand:
     get:
       tags:
-        - {{domain}}
-      summary: Get all {{domain}} documents
-      description: Retrieve infinite scroll batch of sorted, filtered {{domain}} documents (read-only)
-      operationId: get{{domain}}s
+        - Demand
+      summary: Get all Demand documents
+      description: Retrieve infinite scroll batch of sorted, filtered Demand documents (read-only)
+      operationId: getDemands
       security:
         - bearerAuth: []
       parameters:
@@ -514,7 +687,7 @@ paths:
           description: Optional name filter (supports partial matches, case-insensitive)
           schema:
             type: string
-            example: my-{{domain}}
+            example: my-Demand
         - name: after_id
           in: query
           required: false
@@ -552,7 +725,7 @@ paths:
             example: asc
       responses:
         '200':
-          description: Successfully retrieved {{domain}}s
+          description: Successfully retrieved Demands
           content:
             application/json:
               schema:
@@ -566,7 +739,7 @@ paths:
                   items:
                     type: array
                     items:
-                      $ref: '#/components/schemas/{{domain}}'
+                      $ref: '#/components/schemas/Demand'
                   limit:
                     type: integer
                     example: 10
@@ -584,43 +757,271 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
-{% endfor -%}
-
-{% for domain in service.data_domains.consumes -%}
-{{ '  ' -}}
-/api/{{domain}}/{{ '{'}}{{domain}}Id}:
+  /api/Warehouse:
     get:
       tags:
-        - {{domain}}
-      summary: Get {{domain}} by {{domain}}Id
-      description: Retrieve a specific {{domain}} document by its {{domain}}Id (read-only)
-      operationId: get{{domain}}
+        - Warehouse
+      summary: Get all Warehouse documents
+      description: Retrieve infinite scroll batch of sorted, filtered Warehouse documents (read-only)
+      operationId: getWarehouses
       security:
         - bearerAuth: []
       parameters:
-        - name: {{domain}}Id
+        - name: name
+          in: query
+          required: false
+          description: Optional name filter (supports partial matches, case-insensitive)
+          schema:
+            type: string
+            example: my-Warehouse
+        - name: after_id
+          in: query
+          required: false
+          description: Cursor for infinite scroll (ID of last item from previous batch, omit for first request)
+          schema:
+            type: string
+            pattern: '^[0-9a-fA-F]{24}$'
+            example: 507f1f77bcf86cd799439011
+        - name: limit
+          in: query
+          required: false
+          description: Items per page (max 100)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+            example: 10
+        - name: sort_by
+          in: query
+          required: false
+          description: Field to sort by (name, description)
+          schema:
+            type: string
+            default: name
+            example: name
+        - name: order
+          in: query
+          required: false
+          description: Sort order
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+            example: asc
+      responses:
+        '200':
+          description: Successfully retrieved Warehouses
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - limit
+                  - has_more
+                  - next_cursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warehouse'
+                  limit:
+                    type: integer
+                    example: 10
+                  has_more:
+                    type: boolean
+                    example: true
+                  next_cursor:
+                    type: string
+                    nullable: true
+                    pattern: '^[0-9a-fA-F]{24}$'
+                    example: 507f1f77bcf86cd799439011
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/Optimization:
+    get:
+      tags:
+        - Optimization
+      summary: Get all Optimization documents
+      description: Retrieve infinite scroll batch of sorted, filtered Optimization documents (read-only)
+      operationId: getOptimizations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: name
+          in: query
+          required: false
+          description: Optional name filter (supports partial matches, case-insensitive)
+          schema:
+            type: string
+            example: my-Optimization
+        - name: after_id
+          in: query
+          required: false
+          description: Cursor for infinite scroll (ID of last item from previous batch, omit for first request)
+          schema:
+            type: string
+            pattern: '^[0-9a-fA-F]{24}$'
+            example: 507f1f77bcf86cd799439011
+        - name: limit
+          in: query
+          required: false
+          description: Items per page (max 100)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+            example: 10
+        - name: sort_by
+          in: query
+          required: false
+          description: Field to sort by (name, description)
+          schema:
+            type: string
+            default: name
+            example: name
+        - name: order
+          in: query
+          required: false
+          description: Sort order
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+            example: asc
+      responses:
+        '200':
+          description: Successfully retrieved Optimizations
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - limit
+                  - has_more
+                  - next_cursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Optimization'
+                  limit:
+                    type: integer
+                    example: 10
+                  has_more:
+                    type: boolean
+                    example: true
+                  next_cursor:
+                    type: string
+                    nullable: true
+                    pattern: '^[0-9a-fA-F]{24}$'
+                    example: 507f1f77bcf86cd799439011
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/Demand/{DemandId}:
+    get:
+      tags:
+        - Demand
+      summary: Get Demand by DemandId
+      description: Retrieve a specific Demand document by its DemandId (read-only)
+      operationId: getDemand
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: DemandId
           in: path
           required: true
-          description: The {{domain}} ID (MongoDB ObjectId)
+          description: The Demand ID (MongoDB ObjectId)
           schema:
             type: string
             pattern: '^[0-9a-fA-F]{24}$'
             example: 507f1f77bcf86cd799439011
       responses:
         '200':
-          description: Successfully retrieved {{domain}}
+          description: Successfully retrieved Demand
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/{{domain}}'
+                $ref: '#/components/schemas/Demand'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
-{% endfor -%}
-
+  /api/Warehouse/{WarehouseId}:
+    get:
+      tags:
+        - Warehouse
+      summary: Get Warehouse by WarehouseId
+      description: Retrieve a specific Warehouse document by its WarehouseId (read-only)
+      operationId: getWarehouse
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: WarehouseId
+          in: path
+          required: true
+          description: The Warehouse ID (MongoDB ObjectId)
+          schema:
+            type: string
+            pattern: '^[0-9a-fA-F]{24}$'
+            example: 507f1f77bcf86cd799439011
+      responses:
+        '200':
+          description: Successfully retrieved Warehouse
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Warehouse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/Optimization/{OptimizationId}:
+    get:
+      tags:
+        - Optimization
+      summary: Get Optimization by OptimizationId
+      description: Retrieve a specific Optimization document by its OptimizationId (read-only)
+      operationId: getOptimization
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: OptimizationId
+          in: path
+          required: true
+          description: The Optimization ID (MongoDB ObjectId)
+          schema:
+            type: string
+            pattern: '^[0-9a-fA-F]{24}$'
+            example: 507f1f77bcf86cd799439011
+      responses:
+        '200':
+          description: Successfully retrieved Optimization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Optimization'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   securitySchemes:
     bearerAuth:
@@ -716,11 +1117,9 @@ components:
           pattern: '^[^\s]{1,40}$'
           example: corr-abc123
 
-{% for domain in service.data_domains.controls -%}
-{{ '    ' -}}
-{{domain}}:
+    Inventory:
       type: object
-      description: {{domain}} domain document
+      description: Inventory domain document
       additionalProperties: false
       required:
         - _id
@@ -735,17 +1134,17 @@ components:
           example: 507f1f77bcf86cd799439011
         name:
           type: string
-          description: {{domain}} name
+          description: Inventory name
           pattern: '^[^\s]{1,40}$'
-          example: my-{{domain}}
+          example: my-Inventory
         description:
           type: string
-          description: {{domain}} description
+          description: Inventory description
           pattern: '^[^\t\n]{0,255}$'
-          example: A sample {{domain}} document
+          example: A sample Inventory document
         status:
           type: string
-          description: {{domain}} status
+          description: Inventory status
           enum:
             - active
             - archived
@@ -755,52 +1154,126 @@ components:
         saved:
           $ref: '#/components/schemas/Breadcrumb'
 
-    {{domain}}Input:
+    InventoryInput:
       type: object
-      description: Input for creating a {{domain}} document
+      description: Input for creating a Inventory document
       properties:
         name:
           type: string
-          description: {{domain}} name
+          description: Inventory name
           pattern: '^[^\s]{1,40}$'
-          example: my-{{domain}}
+          example: my-Inventory
         description:
           type: string
-          description: {{domain}} description
+          description: Inventory description
           pattern: '^[^\t\n]{0,255}$'
-          example: A sample {{domain}} document
+          example: A sample Inventory document
         status:
           type: string
-          description: {{domain}} status
+          description: Inventory status
           enum:
             - active
             - archived
           example: active
 
-    {{domain}}Update:
+    InventoryUpdate:
       type: object
-      description: Fields to update in a {{domain}} document (cannot include _id, created, saved)
+      description: Fields to update in a Inventory document (cannot include _id, created, saved)
       properties:
         name:
           type: string
-          description: {{domain}} name
+          description: Inventory name
           pattern: '^[^\s]{1,40}$'
         description:
           type: string
-          description: {{domain}} description
+          description: Inventory description
           pattern: '^[^\t\n]{0,255}$'
         status:
           type: string
-          description: {{domain}} status
+          description: Inventory status
           enum:
             - active
             - archived
-{% endfor -%}
-{% for domain in service.data_domains.creates -%}
-{{ '    ' -}}
-{{domain}}:
+    Product:
       type: object
-      description: {{domain}} domain document
+      description: Product domain document
+      additionalProperties: false
+      required:
+        - _id
+        - name
+        - created
+        - saved
+      properties:
+        _id:
+          type: string
+          description: MongoDB document ID
+          pattern: '^[0-9a-fA-F]{24}$'
+          example: 507f1f77bcf86cd799439011
+        name:
+          type: string
+          description: Product name
+          pattern: '^[^\s]{1,40}$'
+          example: my-Product
+        description:
+          type: string
+          description: Product description
+          pattern: '^[^\t\n]{0,255}$'
+          example: A sample Product document
+        status:
+          type: string
+          description: Product status
+          enum:
+            - active
+            - archived
+          example: active
+        created:
+          $ref: '#/components/schemas/Breadcrumb'
+        saved:
+          $ref: '#/components/schemas/Breadcrumb'
+
+    ProductInput:
+      type: object
+      description: Input for creating a Product document
+      properties:
+        name:
+          type: string
+          description: Product name
+          pattern: '^[^\s]{1,40}$'
+          example: my-Product
+        description:
+          type: string
+          description: Product description
+          pattern: '^[^\t\n]{0,255}$'
+          example: A sample Product document
+        status:
+          type: string
+          description: Product status
+          enum:
+            - active
+            - archived
+          example: active
+
+    ProductUpdate:
+      type: object
+      description: Fields to update in a Product document (cannot include _id, created, saved)
+      properties:
+        name:
+          type: string
+          description: Product name
+          pattern: '^[^\s]{1,40}$'
+        description:
+          type: string
+          description: Product description
+          pattern: '^[^\t\n]{0,255}$'
+        status:
+          type: string
+          description: Product status
+          enum:
+            - active
+            - archived
+    Shipment:
+      type: object
+      description: Shipment domain document
       additionalProperties: false
       required:
         - _id
@@ -814,45 +1287,42 @@ components:
           example: 507f1f77bcf86cd799439011
         name:
           type: string
-          description: {{domain}} name
+          description: Shipment name
           pattern: '^[^\s]{1,40}$'
-          example: my-{{domain}}
+          example: my-Shipment
         description:
           type: string
-          description: {{domain}} description
+          description: Shipment description
           pattern: '^[^\t\n]{0,255}$'
-          example: A sample {{domain}} document
+          example: A sample Shipment document
         status:
           type: string
-          description: {{domain}} status
+          description: Shipment status
           example: active
         created:
           $ref: '#/components/schemas/Breadcrumb'
 
-    {{domain}}Input:
+    ShipmentInput:
       type: object
-      description: Input for creating a {{domain}} document
+      description: Input for creating a Shipment document
       properties:
         name:
           type: string
-          description: {{domain}} name
+          description: Shipment name
           pattern: '^[^\s]{1,40}$'
-          example: my-{{domain}}
+          example: my-Shipment
         description:
           type: string
-          description: {{domain}} description
+          description: Shipment description
           pattern: '^[^\t\n]{0,255}$'
-          example: A sample {{domain}} document
+          example: A sample Shipment document
         status:
           type: string
-          description: {{domain}} status
+          description: Shipment status
           example: active
-{% endfor -%}
-{% for domain in service.data_domains.consumes -%}
-{{ '    ' -}}
-{{domain}}:
+    Demand:
       type: object
-      description: {{domain}} domain document (read-only)
+      description: Demand domain document (read-only)
       additionalProperties: false
       required:
         - _id
@@ -865,21 +1335,73 @@ components:
           example: 507f1f77bcf86cd799439011
         name:
           type: string
-          description: {{domain}} name
+          description: Demand name
           pattern: '^[^\s]{1,40}$'
-          example: my-{{domain}}
+          example: my-Demand
         description:
           type: string
-          description: {{domain}} description
+          description: Demand description
           pattern: '^[^\t\n]{0,255}$'
-          example: A sample {{domain}} document
+          example: A sample Demand document
         status:
           type: string
-          description: {{domain}} status
+          description: Demand status
           example: active
-{% endfor -%}
-{{ '    ' -}}
-InfiniteScrollResponse:
+    Warehouse:
+      type: object
+      description: Warehouse domain document (read-only)
+      additionalProperties: false
+      required:
+        - _id
+        - name
+      properties:
+        _id:
+          type: string
+          description: MongoDB document ID
+          pattern: '^[0-9a-fA-F]{24}$'
+          example: 507f1f77bcf86cd799439011
+        name:
+          type: string
+          description: Warehouse name
+          pattern: '^[^\s]{1,40}$'
+          example: my-Warehouse
+        description:
+          type: string
+          description: Warehouse description
+          pattern: '^[^\t\n]{0,255}$'
+          example: A sample Warehouse document
+        status:
+          type: string
+          description: Warehouse status
+          example: active
+    Optimization:
+      type: object
+      description: Optimization domain document (read-only)
+      additionalProperties: false
+      required:
+        - _id
+        - name
+      properties:
+        _id:
+          type: string
+          description: MongoDB document ID
+          pattern: '^[0-9a-fA-F]{24}$'
+          example: 507f1f77bcf86cd799439011
+        name:
+          type: string
+          description: Optimization name
+          pattern: '^[^\s]{1,40}$'
+          example: my-Optimization
+        description:
+          type: string
+          description: Optimization description
+          pattern: '^[^\t\n]{0,255}$'
+          example: A sample Optimization document
+        status:
+          type: string
+          description: Optimization status
+          example: active
+    InfiniteScrollResponse:
       type: object
       description: Infinite scroll pagination response
       required:
